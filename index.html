@@ -165,7 +165,7 @@ const LAND_COORDS=[[[[-59.6,-80],[-59.9,-80.5],[-60.2,-81],[-62.3,-80.9],[-64.5,
 // ---------- Configuración ----------
 // Llegada tentativa: lunes 28 dic 2026, 10:00 p. m. hora del centro de México (UTC-6).
 const BAKED={arrival:Date.UTC(2026,11,29,4,0,0),name:"",home:"cdmx",msg:"Tu regalo viaja en la ruta especial de entregas extra",nitroAt:0,nitroFrom:0,updatedAt:1};
-const HOMES={cdmx:["Ciudad de México",[-99.13,19.43]],gdl:["Guadalajara",[-103.35,20.67]],mty:["Monterrey",[-100.32,25.69]],pue:["Puebla",[-98.2,19.04]],qro:["Querétaro",[-100.39,20.59]],tol:["Toluca",[-99.66,19.29]],leon:["León",[-101.68,21.12]],mid:["Mérida",[-89.62,20.97]],tij:["Tijuana",[-117.04,32.53]],ver:["Veracruz",[-96.13,19.17]],cun:["Cancún",[-86.85,21.16]]};
+const HOMES={edomex:["Estado de México",[-99.66,19.29]],cdmx:["Ciudad de México",[-99.13,19.43]],gdl:["Guadalajara",[-103.35,20.67]],mty:["Monterrey",[-100.32,25.69]],pue:["Puebla",[-98.2,19.04]],qro:["Querétaro",[-100.39,20.59]],tol:["Toluca",[-99.66,19.29]],leon:["León",[-101.68,21.12]],mid:["Mérida",[-89.62,20.97]],tij:["Tijuana",[-117.04,32.53]],ver:["Veracruz",[-96.13,19.17]],cun:["Cancún",[-86.85,21.16]]};
 const CITIES=[
  ["Auckland",174.76,-36.85,"tower"],["Sídney",151.21,-33.87,"opera"],["Tokio",139.69,35.68,"fuji"],["Seúl",126.98,37.57,"pagoda"],
  ["Pekín",116.4,39.9,"pagoda"],["Manila",120.98,14.6,""],["Bangkok",100.5,13.75,"pagoda"],["Nueva Delhi",77.21,28.61,"taj"],
@@ -177,7 +177,17 @@ const CITIES=[
  ["Vancouver",-123.12,49.28,"peaks"],["Los Ángeles",-118.24,34.05,"skyline"],["Honolulu",-157.86,21.31,"mesa"],["Anchorage",-149.9,61.22,"peaks"],
  ["Polo Norte",-40,84,"polo"]
 ].map(c=>({name:c[0],c:[c[1],c[2]],lm:c[3],th:c[0]==="Dubái"||c[0]==="El Cairo"?"sand":(c[2]>27&&c[0]!=="Los Ángeles"&&c[0]!=="Nueva Delhi")?"cold":"warm"}));
-const FAR=CITIES.filter(c=>c.c[0]>-30||c.c[0]<-170||c.name==="Polo Norte"),NEAR=3*3600e3;
+const FAR=CITIES.filter(c=>c.c[0]>-30||c.c[0]<-170||c.name==="Polo Norte");
+// La ruta se acerca a casa conforme baja el tiempo: mundo lejano > América > vecinos > estados de México.
+const mk=a=>a.map(c=>({name:c[0],c:[c[1],c[2]],lm:c[3]||"",th:"warm"}));
+const pal=F=>F.concat(F.slice(1,-1).reverse());
+const AMER=pal(["Anchorage","Vancouver","Los Ángeles","Chicago","Toronto","Nueva York","Bogotá","Lima","Santiago","Buenos Aires","Río de Janeiro"].map(n=>CITIES.find(c=>c.name===n)));
+const CERCA=pal(mk([["Houston",-95.37,29.76,"skyline"],["Nueva Orleans",-90.07,29.95],["Miami",-80.19,25.76,"skyline"],["La Habana",-82.37,23.11],["Kingston",-76.79,18],["Panamá",-79.52,8.98,"skyline"],["San José",-84.09,9.93,"peaks"]]));
+const MEX=mk([["Baja California",-117.04,32.53],["Sonora",-110.96,29.07,"mesa"],["Chihuahua",-106.07,28.63,"mesa"],["Sinaloa",-107.39,24.81],["Nuevo León",-100.32,25.69,"peaks"],["Yucatán",-89.62,20.97,"pyramids"],["Quintana Roo",-86.85,21.16],["Chiapas",-93.12,16.75,"pyramids"],["Oaxaca",-96.73,17.07,"temple"],["Veracruz",-96.13,19.17],["Puebla",-98.2,19.04,"peaks"],["Hidalgo",-98.76,20.1],["Querétaro",-100.39,20.59],["Guanajuato",-101.26,21.02],["Jalisco",-103.35,20.67],["Michoacán",-101.19,19.7],["Morelos",-99.22,18.92],["Ciudad de México",-99.13,19.43,"skyline"]]);
+const HR=3600e3;
+function routeList(){const r=shown-Date.now();return r>24*HR?FAR:r>3*HR?AMER:r>HR?CERCA:MEX}
+const dotCache=new Map();
+function dotsFor(L){if(!dotCache.has(L))dotCache.set(L,[...new Set(CITIES.concat(L))]);return dotCache.get(L)}
 const N=CITIES.length,SEG=24000,TR=0.58,FINAL=90000,HC=30000,START=Date.UTC(2026,11,24,6,0,0);
 const reduce=matchMedia("(prefers-reduced-motion:reduce)").matches;
 const $=id=>document.getElementById(id);
@@ -256,7 +266,7 @@ if(hasD3){let tries=0;while(lights.length<300&&tries<2600){tries++;const p=[rnd(
 
 let cLon=-99,cLat=15,facing=-1,tilt=0,lastTrail=0,lastFw=0,viewKey="",irisT=-1e9;const trail=[],sparks=[];
 function loopPos(t){
-  const L=shown-Date.now()>NEAR?FAR:CITIES,i=Math.floor(t/SEG),u=(t-i*SEG)/SEG,a=L[mod(i,L.length)],b=L[mod(i+1,L.length)],del=u>TR,p=del?1:easeIO(u/TR),f=d3.geoInterpolate(a.c,b.c);
+  const L=routeList(),i=Math.floor(t/SEG),u=(t-i*SEG)/SEG,a=L[mod(i,L.length)],b=L[mod(i+1,L.length)],del=u>TR,p=del?1:easeIO(u/TR),f=d3.geoInterpolate(a.c,b.c);
   return{L,a,b,i,u,del,p,pos:f(p),ahead:f(Math.min(1,p+.03)),h:del?(u-TR)/(1-TR):0};
 }
 function santaState(now){
@@ -408,7 +418,7 @@ function drawHome(g,tp,st){
   pine(g,x-hw*.86,gy+2,hw*.5,true);pine(g,x+hw*.9,gy+2,hw*.62,true);pine(g,x+hw*1.25,gy+2,hw*.4,true);pine(g,x-hw*1.2,gy+2,hw*.36,true);
   const arrived=st.mode==="home",c=drawHouse(g,x,gy,hw,bh,rh,"#e5413f",arrived&&st.h>1.2,true,tp,true);
   const nm=cfg.name.trim();
-  if(nm){g.font="700 "+Math.round(hw*.085)+"px 'Mountains of Christmas',cursive";const tw=g.measureText(nm).width+hw*.1;g.fillStyle="#5b3a2e";g.fillRect(x-hw*.78,gy-hw*.04,hw*.03,hw*.2);g.fillStyle="#f3e2c8";g.fillRect(x-hw*.765-tw/2,gy-hw*.2,tw,hw*.16);g.fillStyle="#5b3a2e";g.textAlign="center";g.textBaseline="middle";g.fillText(nm,x-hw*.765,gy-hw*.115);g.textBaseline="alphabetic"}
+  if(nm){g.font="700 "+Math.round(hw*.085)+"px 'Mountains of Christmas',cursive";const tw=g.measureText(nm).width+hw*.1,px=Math.max(tw/2+10,x-hw*.765);g.fillStyle="#5b3a2e";g.fillRect(px-hw*.015,gy-hw*.04,hw*.03,hw*.2);g.fillStyle="#f3e2c8";g.fillRect(px-tw/2,gy-hw*.2,tw,hw*.16);g.fillStyle="#5b3a2e";g.textAlign="center";g.textBaseline="middle";g.fillText(nm,px,gy-hw*.115);g.textBaseline="alphabetic"}
   const restX=x-hw*.05,restY=gy-bh-rh-30*sc;let sx,sy,rot=0;
   if(arrived){sx=restX;sy=restY+Math.sin(tp*.003)*5;
     const cyc=mod(st.h,3.2)/3.2;if(st.h<1.2){const e=clamp(st.h/1.2,0,1);gift(g,c[0],sy+10+(c[1]-sy-10)*e*e,sc*1.3,"#e5413f")}
@@ -460,7 +470,7 @@ function drawGlobe(g,tp,now,dt,st){
   if(tp-lastTrail>220){lastTrail=tp;trail.push(st.pos.slice());if(trail.length>64)trail.shift()}
   if(trail.length>2){const n=trail.length,third=Math.ceil(n/3);for(let q=0;q<3;q++){const part=trail.slice(Math.max(0,q*third-1),(q+1)*third);if(part.length<2)continue;g.beginPath();path({type:"LineString",coordinates:part});g.strokeStyle=(isN?"rgba(86,212,255,":"rgba(255,207,90,")+(.18+q*.3)+")";g.lineWidth=1.6+q*1.2;g.lineCap="round";g.stroke()}}
   const pu=(tp%1600)/1600;
-  const LL=st.L||CITIES;for(let q=0;q<N;q++){const c=CITIES[q];if(!visible(c.c))continue;const j=LL.indexOf(c),p=proj(c.c),ago=j<0?99:mod(st.i+1-j,LL.length),lit=ago>0&&ago<9?1-ago*.09:.22;
+  const LL=st.L||CITIES,DOTS=dotsFor(LL);for(let q=0;q<DOTS.length;q++){const c=DOTS[q];if(!visible(c.c))continue;const j=LL.indexOf(c),p=proj(c.c),ago=j<0?99:mod(st.i+1-j,LL.length),lit=ago>0&&ago<9?1-ago*.09:.22;
     g.save();g.shadowColor="#ffcf5a";g.shadowBlur=10*lit;g.fillStyle="rgba(255,225,150,"+(.35+lit*.65).toFixed(2)+")";g.beginPath();g.arc(p[0],p[1],1.8+lit*2.4,0,6.29);g.fill();g.restore();
     if(st.mode==="travel"&&c===st.b){g.strokeStyle="rgba(255,255,255,"+(1-pu).toFixed(2)+")";g.lineWidth=2;g.beginPath();g.arc(p[0],p[1],5+pu*22,0,6.29);g.stroke()}}
   const hm=HOMES[cfg.home];
