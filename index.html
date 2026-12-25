@@ -52,7 +52,7 @@ button,input,select{font:inherit;color:inherit}
 <header class="top">
   <span class="live"><i></i>EN VIVO</span>
   <h1>Rastreador de Santa</h1>
-  <button class="elf" id="elf" type="button" aria-label="Estrella"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 1.5l2.6 7.1 7.4.3-5.8 4.6 2 7.2L12 16.6 5.8 20.7l2-7.2L2 8.9l7.4-.3z"/></svg></button>
+  
 </header>
 
 <style>
@@ -517,8 +517,6 @@ const toLocal=ms=>{const d=new Date(ms-new Date(ms).getTimezoneOffset()*60000);r
 for(const k in HOMES){const o=document.createElement("option");o.value=k;o.textContent=HOMES[k][0];$("f-home").appendChild(o)}
 function openPanel(){$("f-name").value=cfg.name;$("f-home").value=cfg.home;fWhen.value=toLocal(cfg.arrival);panel.classList.add("open")}
 function closePanel(){panel.classList.remove("open");if(location.hash==="#duende")history.replaceState(null,"",location.pathname+location.search)}
-let taps=0,tapT=0;
-$("elf").addEventListener("click",()=>{const n=Date.now();taps=n-tapT<700?taps+1:1;tapT=n;if(taps>=5){taps=0;openPanel()}});
 function hashCheck(){if(location.hash==="#duende")openPanel()}
 addEventListener("hashchange",hashCheck);hashCheck();
 $("p-close").addEventListener("click",closePanel);
