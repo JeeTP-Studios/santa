@@ -177,6 +177,7 @@ const CITIES=[
  ["Vancouver",-123.12,49.28,"peaks"],["Los Ángeles",-118.24,34.05,"skyline"],["Honolulu",-157.86,21.31,"mesa"],["Anchorage",-149.9,61.22,"peaks"],
  ["Polo Norte",-40,84,"polo"]
 ].map(c=>({name:c[0],c:[c[1],c[2]],lm:c[3],th:c[0]==="Dubái"||c[0]==="El Cairo"?"sand":(c[2]>27&&c[0]!=="Los Ángeles"&&c[0]!=="Nueva Delhi")?"cold":"warm"}));
+const FAR=CITIES.filter(c=>c.c[0]>-30||c.c[0]<-170||c.name==="Polo Norte"),NEAR=3*3600e3;
 const N=CITIES.length,SEG=24000,TR=0.58,FINAL=90000,HC=30000,START=Date.UTC(2026,11,24,6,0,0);
 const reduce=matchMedia("(prefers-reduced-motion:reduce)").matches;
 const $=id=>document.getElementById(id);
@@ -255,8 +256,8 @@ if(hasD3){let tries=0;while(lights.length<300&&tries<2600){tries++;const p=[rnd(
 
 let cLon=-99,cLat=15,facing=-1,tilt=0,lastTrail=0,lastFw=0,viewKey="",irisT=-1e9;const trail=[],sparks=[];
 function loopPos(t){
-  const i=Math.floor(t/SEG),u=(t-i*SEG)/SEG,a=CITIES[mod(i,N)],b=CITIES[mod(i+1,N)],del=u>TR,p=del?1:easeIO(u/TR),f=d3.geoInterpolate(a.c,b.c);
-  return{a,b,i,u,del,p,pos:f(p),ahead:f(Math.min(1,p+.03)),h:del?(u-TR)/(1-TR):0};
+  const L=shown-Date.now()>NEAR?FAR:CITIES,i=Math.floor(t/SEG),u=(t-i*SEG)/SEG,a=L[mod(i,L.length)],b=L[mod(i+1,L.length)],del=u>TR,p=del?1:easeIO(u/TR),f=d3.geoInterpolate(a.c,b.c);
+  return{L,a,b,i,u,del,p,pos:f(p),ahead:f(Math.min(1,p+.03)),h:del?(u-TR)/(1-TR):0};
 }
 function santaState(now){
   const home=HOMES[cfg.home][1],rem=shown-now;
@@ -267,7 +268,7 @@ function santaState(now){
     return{mode:"final",pos:f(p),ahead:f(Math.min(1,p+.03)),i:st.i};
   }
   const l=loopPos(now+boost);
-  return{mode:l.del&&!nitro?"deliver":"travel",pos:l.pos,ahead:l.ahead,i:l.i,a:l.a,b:l.b,h:l.h};
+  return{mode:l.del&&!nitro?"deliver":"travel",pos:l.pos,ahead:l.ahead,i:l.i,a:l.a,b:l.b,h:l.h,L:l.L};
 }
 const visible=c=>d3.geoDistance(c,[cLon,cLat])<1.52;
 
@@ -459,7 +460,7 @@ function drawGlobe(g,tp,now,dt,st){
   if(tp-lastTrail>220){lastTrail=tp;trail.push(st.pos.slice());if(trail.length>64)trail.shift()}
   if(trail.length>2){const n=trail.length,third=Math.ceil(n/3);for(let q=0;q<3;q++){const part=trail.slice(Math.max(0,q*third-1),(q+1)*third);if(part.length<2)continue;g.beginPath();path({type:"LineString",coordinates:part});g.strokeStyle=(isN?"rgba(86,212,255,":"rgba(255,207,90,")+(.18+q*.3)+")";g.lineWidth=1.6+q*1.2;g.lineCap="round";g.stroke()}}
   const pu=(tp%1600)/1600;
-  for(let j=0;j<N;j++){const c=CITIES[j];if(!visible(c.c))continue;const p=proj(c.c),ago=mod(st.i+1-j,N),lit=ago>0&&ago<9?1-ago*.09:.22;
+  const LL=st.L||CITIES;for(let q=0;q<N;q++){const c=CITIES[q];if(!visible(c.c))continue;const j=LL.indexOf(c),p=proj(c.c),ago=j<0?99:mod(st.i+1-j,LL.length),lit=ago>0&&ago<9?1-ago*.09:.22;
     g.save();g.shadowColor="#ffcf5a";g.shadowBlur=10*lit;g.fillStyle="rgba(255,225,150,"+(.35+lit*.65).toFixed(2)+")";g.beginPath();g.arc(p[0],p[1],1.8+lit*2.4,0,6.29);g.fill();g.restore();
     if(st.mode==="travel"&&c===st.b){g.strokeStyle="rgba(255,255,255,"+(1-pu).toFixed(2)+")";g.lineWidth=2;g.beginPath();g.arc(p[0],p[1],5+pu*22,0,6.29);g.stroke()}}
   const hm=HOMES[cfg.home];
